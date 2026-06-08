@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Helios — Solar &amp; Heat Pump Planner</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <header>
+    <h1>Helios</h1>
+  </header>
+
+  <main>
+    <form id="address-form">
+      <div class="input-wrapper">
+        <input
+          type="text"
+          id="address-input"
+          placeholder="Enter a German building address…"
+          autocomplete="off"
+          required
+        />
+        <ul id="suggestions" class="hidden"></ul>
+      </div>
+      <button type="submit" id="analyze-btn">Analyze</button>
+      <button type="button" id="clear-btn" class="hidden">Clear</button>
+    </form>
+
+    <div id="error-msg" class="hidden"></div>
+
+    <div id="spinner" class="hidden">
+      <div class="spinner-circle"></div>
+      <span>Analyzing…</span>
+    </div>
+
+    <div id="workspace">
+      <aside id="controls">
+        <button type="button" id="view-toggle">Show area</button>
+
+        <div id="hp-section">
+          <h3>Heat Pump PV</h3>
+          <label class="ctrl-check">
+            <input type="checkbox" id="hp-overlay" />
+            With PV
+          </label>
+          <label class="ctrl-label">
+            Heating demand (kWh/yr)
+            <input type="number" id="hp-demand" min="1" step="100" placeholder="e.g. 15000" />
+          </label>
+
+          <div id="hp-results" class="hidden">
+            <div class="ctrl-row"><span>HP electricity</span><span id="hp-elec">—</span></div>
+            <div class="ctrl-row"><span>PV size</span><span id="hp-pv-kwp">—</span></div>
+            <div class="ctrl-row"><span>Module area</span><span id="hp-mod-area">—</span></div>
+            <div class="ctrl-row"><span>Roof area needed</span><span id="hp-roof-area">—</span></div>
+          </div>
+
+          <button type="button" id="hp-adv-toggle" class="ctrl-link">Advanced</button>
+          <div id="hp-advanced" class="hidden">
+            <label class="ctrl-label">SCOP <input type="number" id="hp-scop" value="3.2" step="0.1" min="0.1" /></label>
+            <label class="ctrl-label">PV yield (kWh/kWp/yr) <input type="number" id="hp-yield" value="1025" step="25" min="1" /></label>
+            <label class="ctrl-label">Module efficiency <input type="number" id="hp-eta" value="0.20" step="0.01" min="0.01" max="1" /></label>
+            <label class="ctrl-label">Usable roof fraction <input type="number" id="hp-fusable" value="0.75" step="0.05" min="0.01" max="1" /></label>
+          </div>
+
+          <p class="ctrl-disclaimer">Annual energy balance only; winter grid import is still likely. For project design, use site-specific PV yield (e.g. PVGIS) and heat-load-based HP sizing.</p>
+        </div>
+      </aside>
+      <div id="map"></div>
+    </div>
+
+    <div id="results" class="hidden">
+      <div class="stat">
+        <span class="stat-label">Max panels</span>
+        <span class="stat-value" id="stat-panels">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Roof area</span>
+        <span class="stat-value" id="stat-area">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Yearly energy</span>
+        <span class="stat-value" id="stat-energy">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Sunshine</span>
+        <span class="stat-value" id="stat-sunshine">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Installation cost</span>
+        <span class="stat-value" id="stat-cost">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Payback</span>
+        <span class="stat-value" id="stat-payback">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Savings yr 1</span>
+        <span class="stat-value" id="stat-savings1">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Lifetime savings</span>
+        <span class="stat-value" id="stat-savings-life">—</span>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/js/map.js?v=4"></script>
+  <script src="/static/js/app.js?v=4"></script>
+</body>
+</html>

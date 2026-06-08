@@ -1,0 +1,469 @@
+openapi: 3.1.0
+info:
+  title: Helios API
+  summary: Solar and heat pump roof planning API for German buildings.
+  description: 'Helios provides solar panel placement, energy estimates, and financial
+    projections for German buildings using the Google Solar API.
+
+
+    ## Typical workflow
+
+
+    1. **Autocomplete** — `GET /api/autocomplete?q=...` to get address suggestions.
+
+    2. **Geocode** — `POST /api/geocode` with the selected address to get coordinates.
+
+    3. **Analyze** — `POST /api/solar/analyze` with the coordinates to get solar insights.
+
+
+    All endpoints are restricted to German addresses and coordinates.
+
+
+    ## Test
+
+
+    ```bash
+
+    curl -s http://localhost:8082/api/autocomplete?q=Berlin
+
+    ```'
+  version: 0.1.0
+servers:
+  - url: http://localhost:8082
+    description: Local development server (make run-api).
+paths:
+  /api/autocomplete:
+    get:
+      tags:
+      - Geocoding
+      summary: Address autocomplete
+      description: Returns address suggestions for a partial query, powered by Google
+        Places.
+      operationId: autocomplete_api_autocomplete_get
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 500
+          description: Search query (2-500 characters).
+          title: Q
+        description: Search query (2-500 characters).
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutocompleteResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/geocode:
+    post:
+      tags:
+      - Geocoding
+      summary: Geocode an address
+      description: Geocode a street address and return coordinates. Only German addresses
+        are accepted; non-German addresses return a 400 error.
+      operationId: geocode_api_geocode_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeocodeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeocodeResponse'
+        '400':
+          description: Address is not in Germany or country could not be determined.
+          content:
+            application/json:
+              examples:
+                not_germany:
+                  summary: Non-German address
+                  value:
+                    detail: This app only supports German addresses.
+                unknown_country:
+                  summary: Country not found
+                  value:
+                    detail: Could not determine the country for this address.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/solar/analyze:
+    post:
+      tags:
+      - Solar
+      summary: Analyze solar potential
+      description: Fetch solar building insights for a location using the Google Solar
+        API. Returns panel placements, roof segments, energy estimates, and German-market
+        financials (1,400 EUR/kWp install cost, 0.37 EUR/kWh electricity, 0.08 EUR/kWh
+        feed-in, 30% self-consumption, 20-year horizon). Coordinates must be within
+        Germany.
+      operationId: analyze_api_solar_analyze_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolarAnalyzeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolarAnalyzeResponse'
+        '400':
+          description: Coordinates fall outside Germany.
+          content:
+            application/json:
+              example:
+                detail: Coordinates fall outside Germany.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    AutocompleteResponse:
+      properties:
+        suggestions:
+          items:
+            $ref: '#/components/schemas/AutocompleteSuggestion'
+          type: array
+          title: Suggestions
+      type: object
+      required:
+      - suggestions
+      title: AutocompleteResponse
+      examples:
+      - suggestions:
+        - description: Berlin, Germany
+          place_id: ChIJAVkDPzdOqEcRcDteW0YgIQQ
+    AutocompleteSuggestion:
+      properties:
+        description:
+          type: string
+          title: Description
+          description: Human-readable address suggestion.
+          examples:
+          - Berlin, Germany
+        place_id:
+          type: string
+          title: Place Id
+          description: Google Places place ID.
+          examples:
+          - ChIJAVkDPzdOqEcRcDteW0YgIQQ
+      type: object
+      required:
+      - description
+      - place_id
+      title: AutocompleteSuggestion
+    GeocodeRequest:
+      properties:
+        address:
+          type: string
+          maxLength: 500
+          minLength: 3
+          title: Address
+          description: Full or partial street address to geocode.
+          examples:
+          - Alexanderplatz 1, Berlin
+      type: object
+      required:
+      - address
+      title: GeocodeRequest
+      examples:
+      - address: Alexanderplatz 1, Berlin
+    GeocodeResponse:
+      properties:
+        latitude:
+          type: number
+          title: Latitude
+          description: Geocoded latitude.
+          examples:
+          - 52.5219
+        longitude:
+          type: number
+          title: Longitude
+          description: Geocoded longitude.
+          examples:
+          - 13.4132
+        formatted_address:
+          type: string
+          title: Formatted Address
+          description: Full formatted address returned by Google.
+          examples:
+          - Alexanderplatz 1, 10178 Berlin, Germany
+      type: object
+      required:
+      - latitude
+      - longitude
+      - formatted_address
+      title: GeocodeResponse
+      examples:
+      - formatted_address: Alexanderplatz 1, 10178 Berlin, Germany
+        latitude: 52.5219
+        longitude: 13.4132
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    RoofSegment:
+      properties:
+        pitch_degrees:
+          type: number
+          title: Pitch Degrees
+          description: Roof segment pitch in degrees.
+          examples:
+          - 30.0
+        azimuth_degrees:
+          type: number
+          title: Azimuth Degrees
+          description: Roof segment azimuth in degrees (0 = north, 180 = south).
+          examples:
+          - 180.0
+        area_meters2:
+          type: number
+          title: Area Meters2
+          description: Roof segment area in square meters.
+          examples:
+          - 45.2
+        panel_count:
+          type: integer
+          title: Panel Count
+          description: Number of panels that fit on this segment.
+          examples:
+          - 12
+      type: object
+      required:
+      - pitch_degrees
+      - azimuth_degrees
+      - area_meters2
+      - panel_count
+      title: RoofSegment
+    SolarAnalyzeRequest:
+      properties:
+        latitude:
+          type: number
+          maximum: 90.0
+          minimum: -90.0
+          title: Latitude
+          description: Building latitude.
+          examples:
+          - 52.5219
+        longitude:
+          type: number
+          maximum: 180.0
+          minimum: -180.0
+          title: Longitude
+          description: Building longitude.
+          examples:
+          - 13.4132
+        address_latitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Address Latitude
+          description: Original geocoded latitude. When provided together with address_longitude,
+            panels from neighboring buildings are filtered out using gap detection.
+          examples:
+          - 52.5216
+        address_longitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Address Longitude
+          description: Original geocoded longitude. When provided together with address_latitude,
+            panels from neighboring buildings are filtered out using gap detection.
+          examples:
+          - 13.413
+      type: object
+      required:
+      - latitude
+      - longitude
+      title: SolarAnalyzeRequest
+      examples:
+      - address_latitude: 52.5216
+        address_longitude: 13.413
+        latitude: 52.5219
+        longitude: 13.4132
+    SolarAnalyzeResponse:
+      properties:
+        panels:
+          items:
+            $ref: '#/components/schemas/SolarPanel'
+          type: array
+          title: Panels
+          description: Individual solar panels with positions and energy estimates.
+        roof_segments:
+          items:
+            $ref: '#/components/schemas/RoofSegment'
+          type: array
+          title: Roof Segments
+          description: Roof segments with area and panel counts.
+        max_panels:
+          type: integer
+          title: Max Panels
+          description: Maximum number of panels that fit on the roof.
+          examples:
+          - 24
+        max_array_area_m2:
+          type: number
+          title: Max Array Area M2
+          description: Maximum solar array area in square meters.
+          examples:
+          - 39.6
+        max_sunshine_hours_per_year:
+          type: number
+          title: Max Sunshine Hours Per Year
+          description: Peak sunshine hours per year at this location.
+          examples:
+          - 1050.0
+        total_yearly_energy_dc_kwh:
+          type: number
+          title: Total Yearly Energy Dc Kwh
+          description: Total estimated annual DC energy output in kWh.
+          examples:
+          - 6850.0
+        panel_capacity_watts:
+          type: number
+          title: Panel Capacity Watts
+          description: Nominal capacity of each panel in watts.
+          examples:
+          - 400.0
+        panel_height_meters:
+          type: number
+          title: Panel Height Meters
+          description: Panel height in meters.
+          examples:
+          - 1.879
+        panel_width_meters:
+          type: number
+          title: Panel Width Meters
+          description: Panel width in meters.
+          examples:
+          - 1.045
+        installation_cost_eur:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Installation Cost Eur
+          description: Estimated installation cost in EUR (at 1,400 EUR/kWp).
+          examples:
+          - 13440.0
+        payback_years:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Payback Years
+          description: Estimated payback period in years.
+          examples:
+          - 8.5
+        savings_year1_eur:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Savings Year1 Eur
+          description: Estimated first-year savings in EUR.
+          examples:
+          - 1580.0
+        savings_lifetime_eur:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Savings Lifetime Eur
+          description: Estimated total savings over 20 years in EUR.
+          examples:
+          - 31600.0
+      type: object
+      required:
+      - panels
+      - roof_segments
+      - max_panels
+      - max_array_area_m2
+      - max_sunshine_hours_per_year
+      - total_yearly_energy_dc_kwh
+      - panel_capacity_watts
+      - panel_height_meters
+      - panel_width_meters
+      title: SolarAnalyzeResponse
+    SolarPanel:
+      properties:
+        center_lat:
+          type: number
+          title: Center Lat
+          description: Panel center latitude.
+        center_lng:
+          type: number
+          title: Center Lng
+          description: Panel center longitude.
+        orientation:
+          type: string
+          title: Orientation
+          description: 'Panel orientation: LANDSCAPE or PORTRAIT.'
+          examples:
+          - LANDSCAPE
+        yearly_energy_dc_kwh:
+          type: number
+          title: Yearly Energy Dc Kwh
+          description: Estimated annual DC energy output in kWh.
+          examples:
+          - 285.4
+        segment_index:
+          type: integer
+          title: Segment Index
+          description: Index of the roof segment this panel belongs to.
+          examples:
+          - 0
+      type: object
+      required:
+      - center_lat
+      - center_lng
+      - orientation
+      - yearly_energy_dc_kwh
+      - segment_index
+      title: SolarPanel
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
